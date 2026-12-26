@@ -51,14 +51,14 @@
     'https://cdn.jsdelivr.net/gh/yubikiti-limits/night-lights-by-country@main/hires/';
   var EN = (document.documentElement.lang || '').toLowerCase().indexOf('en') === 0;
   var T = EN ? {
-    y25: '2025', y12: '2012', cmp: 'Compare', diff: 'Change', flat: 'Map', globe: 'Globe', geo: 'Borders',
+    y25: '2025', y12: '2012', cmp: 'Compare', diff: 'Change', flat: 'Map', globe: 'Globe', geo: 'Borders', rot: '⟳ Rotate', sp: ['Slow', 'Medium', 'Fast'], mus: 'Music', tr: ['Night Earth (ambient)', 'Twinkling stars', 'Starlit piano'], play: '▶ Play', stop: '■ Stop', vol: 'Volume', mute: 'Mute', unmute: 'Unmute',
     legY: 'dark → bright (log scale)', up: 'brighter', same: 'about the same', down: 'dimmer',
     places: 'Jump to a region — number = total light in view, 2025 vs 2012', times: '×',
     load: 'Loading the satellite map…',
     names: ['India', 'East Africa', 'Vietnam', 'Bangladesh', 'Eastern China', 'Middle East (Gulf–Iran)', 'Pakistan', 'United States', 'Japan', 'Nile & Egypt', 'Nigeria', 'Western Europe'],
     note: 'NASA Black Marble VNP46A4 (snow-free annual composite), averaged to ~2 km. Gold = brighter, blue = dimmer. Western Europe looks dimmer partly because the satellite barely sees the blue light of white LED street lamps.'
   } : {
-    y25: '2025', y12: '2012', cmp: '比べる', diff: '増減', flat: '地図', globe: '地球儀', geo: '国境・陸地',
+    y25: '2025', y12: '2012', cmp: '比べる', diff: '増減', flat: '地図', globe: '地球儀', geo: '国境・陸地', rot: '⟳ 回転', sp: ['ゆっくり', 'ふつう', 'はやい'], mus: '音楽', tr: ['夜の地球（アンビエント）', '星のまたたき', '星空のピアノ'], play: '▶ 再生', stop: '■ 停止', vol: '音量', mute: '消音', unmute: '消音を解除',
     legY: '暗い → 明るい（対数目盛り）', up: '明るくなった', same: 'ほぼ同じ', down: '暗くなった',
     places: '地域へ移動（数字は表示範囲の光の量、2012年に対する2025年の倍率）', times: '倍',
     load: '衛星の地図を読み込んでいます…',
@@ -72,15 +72,20 @@
     '#xs-hires *{box-sizing:border-box}' +
     '#xs-hires .xh-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}' +
     '#xs-hires .xh-seg{display:flex;background:var(--xp);border:1px solid var(--xl);border-radius:10px;padding:3px}' +
+    '#xs-hires .xh-seg{flex-wrap:wrap;max-width:100%}' +
     '#xs-hires .xh-seg button{background:none;border:0;border-radius:8px;padding:8px 12px;min-height:42px;color:var(--xm);font:inherit;cursor:pointer;white-space:nowrap}' +
     '#xs-hires .xh-seg button[aria-pressed=true]{background:#1e2742;color:var(--xi)}' +
     '#xs-hires .xh-seg button:disabled{opacity:.4}' +
+    '#xs-hires .xh-trk{background:transparent;color:var(--xi);border:0;font:inherit;padding:0 8px;min-height:42px;max-width:270px}' +
+    '#xs-hires .xh-trk option{background:#0d1222}' +
+    '#xs-hires .xh-vol{display:flex;align-items:center;gap:6px;padding:0 8px;color:var(--xm);font-size:13px}' +
+    '#xs-hires .xh-vol input{width:90px;accent-color:#ffc35a}' +
     '#xs-hires .xh-leg{font-size:13px;color:var(--xm);display:flex;gap:12px;flex-wrap:wrap}' +
     '#xs-hires .xh-leg i{display:inline-block;width:26px;height:10px;border-radius:3px;vertical-align:middle;margin-right:5px}' +
     '#xs-hires .xh-stage{position:relative}' +
     '#xs-hires .xh-map,#xs-hires .xh-globe{height:min(70vh,620px);border-radius:10px;background:#04060f;border:1px solid var(--xl);overflow:hidden}' +
     '#xs-hires .xh-globe{display:none;touch-action:none;cursor:grab}' +
-    '#xs-hires:fullscreen .xh-map,#xs-hires:fullscreen .xh-globe,#xs-hires.xs-fs-on .xh-map,#xs-hires.xs-fs-on .xh-globe{height:calc(100vh - 86px)}' +
+    '#xs-hires:fullscreen .xh-map,#xs-hires:fullscreen .xh-globe,#xs-hires.xs-fs-on .xh-map,#xs-hires.xs-fs-on .xh-globe{height:calc(100vh - 140px)}' +
     '#xs-hires:fullscreen .xh-ph,#xs-hires:fullscreen .xh-pl,#xs-hires:fullscreen .xh-note,#xs-hires.xs-fs-on .xh-ph,#xs-hires.xs-fs-on .xh-pl,#xs-hires.xs-fs-on .xh-note{display:none}' +
     '#xs-hires .leaflet-container{background:#04060f;font:inherit}' +
     '#xs-hires .leaflet-control-attribution{background:rgba(4,6,15,.7)!important;color:var(--xm)!important;font-size:11px}' +
@@ -100,7 +105,7 @@
     '#xs-hires .xh-pl i:after{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--c)}' +
     '#xs-hires .xh-pl em{font-style:normal;font-weight:700;color:var(--c)}' +
     '#xs-hires .xh-note{font-size:12px;color:var(--xm);margin:10px 2px 0}' +
-    '@media(max-width:600px){#xs-hires .xh-seg button{padding:8px 10px}#xs-hires .xh-pl{grid-template-columns:1fr 1fr}}';
+    '@media(max-width:600px){#xs-hires .xh-map,#xs-hires .xh-globe{height:min(70vh,115vw)}#xs-hires .xh-seg button{padding:8px 10px}#xs-hires .xh-trk{max-width:150px}#xs-hires .xh-pl{grid-template-columns:1fr 1fr}}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
@@ -108,9 +113,14 @@
     '<div class="xh-bar"><div class="xh-seg" role="group">' +
     '<button data-v="2025" aria-pressed="true">' + T.y25 + '</button><button data-v="2012" aria-pressed="false">' + T.y12 + '</button>' +
     '<button data-v="cmp" aria-pressed="false">' + T.cmp + '</button><button data-v="diff" aria-pressed="false">' + T.diff + '</button></div>' +
-    '<div class="xh-seg" role="group"><button data-m="flat" aria-pressed="true">' + T.flat + '</button><button data-m="globe" aria-pressed="false">' + T.globe + '</button></div>' +
+    '<div class="xh-seg" role="group"><button data-m="flat" aria-pressed="false">' + T.flat + '</button><button data-m="globe" aria-pressed="true">' + T.globe + '</button></div>' +
     '<div class="xh-seg"><button data-g aria-pressed="true">' + T.geo + '</button></div>' +
     '<div class="xh-leg"></div></div>' +
+    '<div class="xh-bar xh-bar2"><div class="xh-seg xh-rotg" role="group"><button data-rot aria-pressed="true">' + T.rot + '</button>' +
+    '<button data-sp="0" aria-pressed="true">' + T.sp[0] + '</button><button data-sp="1" aria-pressed="false">' + T.sp[1] + '</button><button data-sp="2" aria-pressed="false">' + T.sp[2] + '</button></div>' +
+    '<div class="xh-seg xh-mus"><select class="xh-trk" aria-label="' + T.mus + '">' + T.tr.map(function (t, i) { return '<option value="' + (i + 1) + '">♪ ' + t + '</option>'; }).join('') + '</select>' +
+    '<button data-play aria-pressed="false">' + T.play + '</button><button data-mute aria-pressed="false" aria-label="' + T.mute + '" title="' + T.mute + '">🔊</button>' +
+    '<label class="xh-vol"><span>' + T.vol + '</span><input type="range" min="0" max="100" value="50" aria-label="' + T.vol + '"></label></div></div>' +
     '<div class="xh-stage"><div class="xh-map"></div><div class="xh-globe"></div><div class="xh-load">' + T.load + '</div>' +
     '<div class="xh-sw"><span>⇔</span></div><div class="xh-tag xh-tl">2012</div><div class="xh-tag xh-tr">2025</div></div>' +
     '<p class="xh-ph">' + T.places + '</p><div class="xh-pl"></div><p class="xh-note">' + T.note + '</p>';
@@ -217,12 +227,12 @@
     q('.xh-pl').onclick = function (e) {
       var b = e.target.closest('button'); if (!b) return;
       var p = P[b.dataset.i];
-      if (mode === 'globe') { G.tLat = p[0]; G.tLon = p[1]; G.spin = false; G.tZoom = 1.9; }
+      if (mode === 'globe') { G.tLat = p[0]; G.tLon = p[1]; setSpin(false); G.tZoom = 1.9; }
       else map.flyTo(ll(p[0], p[1]), p[2], {duration: 1.2});
       q('.xh-stage').scrollIntoView({behavior: 'smooth', block: 'center'});
     };
 
-    var G = {lat: 20, lon: 40, tLat: null, tLon: null, spin: true, zoom: 1, tZoom: 1, tex: {}, r: null};
+    var G = {lat: 20, lon: 40, tLat: null, tLon: null, spin: true, spd: .03, drag: false, zoom: 1, tZoom: 1, tex: {}, r: null};
     function globeInit() {
       if (G.r) return;
       var gel = q('.xh-globe');
@@ -244,18 +254,18 @@
       function size() { var w = gel.clientWidth, h = gel.clientHeight; if (!w) return; r.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); }
       new ResizeObserver(size).observe(gel); size();
       var drag = null;
-      gel.addEventListener('pointerdown', function (e) { drag = [e.clientX, e.clientY, G.lat, G.lon]; G.spin = false; G.tLat = null; gel.setPointerCapture(e.pointerId); });
+      gel.addEventListener('pointerdown', function (e) { drag = [e.clientX, e.clientY, G.lat, G.lon]; G.drag = true; G.tLat = null; gel.setPointerCapture(e.pointerId); });
       gel.addEventListener('pointermove', function (e) { if (!drag) return; var k = 120 / gel.clientHeight / G.zoom; G.lon = drag[3] - (e.clientX - drag[0]) * k; G.lat = Math.max(-75, Math.min(75, drag[2] + (e.clientY - drag[1]) * k)); });
-      gel.addEventListener('pointerup', function () { drag = null; });
+      gel.addEventListener('pointerup', function () { drag = null; G.drag = false; });
       gel.addEventListener('wheel', function (e) { e.preventDefault(); G.tZoom = Math.max(.8, Math.min(3, G.tZoom * (e.deltaY > 0 ? .9 : 1.1))); }, {passive: false});
       globeTex();
       (function loop() {
         if (mode === 'globe') {
           if (G.tLat !== null) { G.lat += (G.tLat - G.lat) * .06; G.lon += ((((G.tLon - G.lon) % 360) + 540) % 360 - 180) * .06; }
-          else if (G.spin) G.lon += .06;
+          else if (G.spin && !G.drag) G.lon -= G.spd;
           G.zoom += (G.tZoom - G.zoom) * .08;
           earth.rotation.set(G.lat * Math.PI / 180, -(G.lon + 90) * Math.PI / 180, 0, 'XYZ');
-          cam.position.set(0, 0, 3.9 / G.zoom); cam.lookAt(0, 0, 0);
+          cam.position.set(0, 0, 3.9 * (cam.aspect < 1 ? .85 / cam.aspect : 1) / G.zoom); cam.lookAt(0, 0, 0);
           r.render(sc, cam);
         }
         requestAnimationFrame(loop);
@@ -286,6 +296,7 @@
       qa('[data-m]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.m === m); });
       el.style.display = m === 'flat' ? 'block' : 'none'; q('.xh-globe').style.display = m === 'globe' ? 'block' : 'none';
       q('[data-v=cmp]').disabled = m === 'globe';
+      q('.xh-rotg').style.display = m === 'globe' ? 'flex' : 'none';
       if (m === 'globe') {
         if (view === 'cmp') view = '2025';
         var go = function () { globeInit(); setView(view); };
@@ -301,6 +312,83 @@
       if (showGeo) geo.addTo(map); else map.removeLayer(geo);
       globeTex();
     };
+    // rotation controls (globe only)
+    var SPD = [.03, .09, .25];
+    function setSpin(on) { G.spin = on; q('[data-rot]').setAttribute('aria-pressed', on); if (on) G.tLat = null; }
+    q('[data-rot]').onclick = function () { setSpin(!G.spin); };
+    qa('[data-sp]').forEach(function (b) { b.onclick = function () { G.spd = SPD[+b.dataset.sp]; qa('[data-sp]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); setSpin(true); }; });
+    // music (generated in the browser with Web Audio; no recordings)
+    var M = {ac: null, mv: null, g: null, tm: null, kind: 0, step: 0, vol: .5, mute: false, play: false};
+    function mvol() { return M.mute ? 0 : M.vol; }
+    function hz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+    function mStop() {
+      if (M.tm) { clearInterval(M.tm); M.tm = null; }
+      if (M.g) { var g = M.g; try { g.gain.cancelScheduledValues(M.ac.currentTime); g.gain.setTargetAtTime(0, M.ac.currentTime, .4); } catch (e) {} setTimeout(function () { try { g.disconnect(); } catch (e) {} }, 2500); M.g = null; }
+      M.kind = 0;
+    }
+    function mStart(kind) {
+      mStop();
+      try {
+        if (!M.ac) { M.ac = new (window.AudioContext || window.webkitAudioContext)(); M.mv = M.ac.createGain(); M.mv.gain.value = mvol(); M.mv.connect(M.ac.destination); }
+        M.ac.resume();
+      } catch (e) { return; }
+      var AC = M.ac, g = AC.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(kind === 1 ? .32 : .24, AC.currentTime, 1.2);
+      var dl = AC.createDelay(2); dl.delayTime.value = kind === 1 ? .45 : .33; var fb = AC.createGain(); fb.gain.value = .45;
+      var lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = kind === 1 ? 1400 : 3200;
+      dl.connect(fb); fb.connect(lp); lp.connect(dl); g.connect(M.mv); dl.connect(M.mv);
+      var send = function (n) { n.connect(g); n.connect(dl); };
+      M.g = g; M.kind = kind; M.step = 0;
+      if (kind === 1) {
+        var CH = [[45, 52, 57, 60, 64, 71], [41, 48, 53, 57, 60, 67], [43, 50, 55, 59, 62, 69], [40, 47, 52, 55, 59, 66]];
+        var chord = function () {
+          var c = CH[M.step % CH.length]; M.step++; var t0 = AC.currentTime;
+          for (var j = 0; j < c.length; j++) {
+            var o = AC.createOscillator(); o.type = j < 2 ? 'sine' : 'triangle'; o.frequency.value = hz(c[j]); o.detune.value = (Math.random() - .5) * 8;
+            var e = AC.createGain(), pk = j < 2 ? .22 : .08;
+            e.gain.setValueAtTime(0, t0); e.gain.linearRampToValueAtTime(pk, t0 + 3.5); e.gain.linearRampToValueAtTime(pk * .7, t0 + 7); e.gain.linearRampToValueAtTime(0, t0 + 11);
+            o.connect(e); send(e); o.start(t0); o.stop(t0 + 11.2);
+          }
+        };
+        chord(); M.tm = setInterval(chord, 8000);
+      } else if (kind === 2) {
+        var PN = [69, 72, 74, 76, 79, 81, 84, 86, 88, 91];
+        var note = function () {
+          if (Math.random() < .22) return;
+          var t0 = AC.currentTime, m = PN[Math.floor(Math.random() * PN.length)];
+          var o = AC.createOscillator(); o.type = 'triangle'; o.frequency.value = hz(m);
+          var o2 = AC.createOscillator(); o2.type = 'sine'; o2.frequency.value = hz(m) * 2.01;
+          var e = AC.createGain(); e.gain.setValueAtTime(0, t0); e.gain.linearRampToValueAtTime(.28, t0 + .008); e.gain.exponentialRampToValueAtTime(.001, t0 + 1.8);
+          var e2 = AC.createGain(); e2.gain.value = .25; o.connect(e); o2.connect(e2); e2.connect(e); send(e);
+          o.start(t0); o2.start(t0); o.stop(t0 + 1.9); o2.stop(t0 + 1.9);
+        };
+        note(); M.tm = setInterval(note, 380);
+      } else {
+        var PC = [[62, 66, 69, 73, 76], [59, 62, 66, 69, 74], [55, 59, 62, 66, 71], [57, 61, 64, 69, 73]];
+        var pi = function () {
+          var ch = PC[Math.floor(M.step / 8) % PC.length], m = ch[M.step % ch.length] + (M.step % 8 > 4 ? 12 : 0); M.step++; var t0 = AC.currentTime;
+          var e = AC.createGain(); e.gain.setValueAtTime(0, t0); e.gain.linearRampToValueAtTime(.3, t0 + .01); e.gain.exponentialRampToValueAtTime(.001, t0 + 3.2);
+          for (var h = 1; h <= 3; h++) { var o = AC.createOscillator(); o.type = 'sine'; o.frequency.value = hz(m) * h; var eg = AC.createGain(); eg.gain.value = h === 1 ? 1 : (h === 2 ? .35 : .12); o.connect(eg); eg.connect(e); o.start(t0); o.stop(t0 + 3.3); }
+          send(e);
+          if (M.step % 8 === 1) {
+            var b = AC.createOscillator(); b.type = 'sine'; b.frequency.value = hz(ch[0] - 24); var eb = AC.createGain();
+            eb.gain.setValueAtTime(0, t0); eb.gain.linearRampToValueAtTime(.25, t0 + .05); eb.gain.exponentialRampToValueAtTime(.001, t0 + 5);
+            b.connect(eb); send(eb); b.start(t0); b.stop(t0 + 5.1);
+          }
+        };
+        pi(); M.tm = setInterval(pi, 560);
+      }
+    }
+    function setVol() { if (M.mv) M.mv.gain.setTargetAtTime(mvol(), M.ac.currentTime, .08); }
+    var pb = q('[data-play]'), mb = q('[data-mute]'), tr = q('.xh-trk'), vr = q('.xh-vol input');
+    pb.onclick = function () {
+      M.play = !M.play; pb.setAttribute('aria-pressed', M.play); pb.textContent = M.play ? T.stop : T.play;
+      if (M.play) mStart(+tr.value); else mStop();
+    };
+    tr.onchange = function () { if (M.play) mStart(+tr.value); };
+    mb.onclick = function () { M.mute = !M.mute; mb.setAttribute('aria-pressed', M.mute); mb.textContent = M.mute ? '🔇' : '🔊'; mb.title = mb.ariaLabel = M.mute ? T.unmute : T.mute; setVol(); };
+    vr.oninput = function () { M.vol = vr.value / 100; if (M.mute && M.vol > 0) mb.onclick(); setVol(); };
+    document.addEventListener('visibilitychange', function () { if (M.ac) { if (document.hidden) M.ac.suspend(); else if (M.play) M.ac.resume(); } });
     setView('2025');
+    setMode('globe');
   }
 })();
