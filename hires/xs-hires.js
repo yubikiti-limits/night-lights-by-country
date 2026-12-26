@@ -1,6 +1,50 @@
 /* Xsciens — world night lights, high-resolution view (NASA Black Marble VNP46A4, 2012 & 2025, ~2 km)
    Embed: <div id="xs-hires"></div><script src=".../xs-hires.js" defer></script> */
 (function () {
+
+  // ---- fullscreen helper (also used for the existing country-level maps on the same page) ----
+  var EN0 = (document.documentElement.lang || '').toLowerCase().indexOf('en') === 0;
+  var FSL = EN0 ? ['⛶ Full screen', '✕ Exit full screen'] : ['⛶ 全画面', '✕ 全画面を閉じる'];
+  (function () {
+    var st = document.createElement('style');
+    st.textContent = '.xs-fsb{background:rgba(13,18,34,.85);color:#e9ecf4;border:1px solid #2c3656;border-radius:8px;padding:7px 11px;font:inherit;font-size:13px;cursor:pointer;min-height:36px;white-space:nowrap}' +
+      '.xs-fsb:hover{border-color:#5a6aa0}.xs-fsb:focus-visible{outline:2px solid #ffc35a;outline-offset:2px}' +
+      '.xs-fs-abs{position:absolute;top:8px;right:8px;z-index:30}' +
+      '.xs-fs-on{position:fixed!important;inset:0!important;z-index:100000!important;width:100vw!important;max-width:none!important;height:100vh!important;margin:0!important;overflow:auto!important;border-radius:0!important;box-sizing:border-box}' +
+      ':fullscreen.xs-fs-t{width:100vw;height:100vh;max-width:none;margin:0;overflow:auto;border-radius:0;box-sizing:border-box}' +
+      '.xs-fs-t:fullscreen .grid,.xs-fs-on .grid{grid-template-columns:minmax(0,1fr) 270px}' +
+      '@media(max-width:700px){.xs-fs-t:fullscreen .grid,.xs-fs-on .grid{grid-template-columns:1fr}}' +
+      '.xs-fs-t:fullscreen .stage canvas,.xs-fs-on .stage canvas{width:100%!important;height:auto!important}';
+    document.head.appendChild(st);
+  })();
+  function addFS(target, host, cls, onChange) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'xs-fsb ' + (cls || ''); b.textContent = FSL[0];
+    target.classList.add('xs-fs-t');
+    function isOn() { return document.fullscreenElement === target || target.classList.contains('xs-fs-on'); }
+    function sync() { b.textContent = isOn() ? FSL[1] : FSL[0]; if (onChange) setTimeout(onChange, 60); }
+    b.onclick = function () {
+      if (isOn()) {
+        if (document.fullscreenElement) document.exitFullscreen(); else { target.classList.remove('xs-fs-on'); document.documentElement.style.overflow = ''; sync(); }
+        return;
+      }
+      if (target.requestFullscreen && document.fullscreenEnabled !== false) {
+        target.requestFullscreen().catch(function () { target.classList.add('xs-fs-on'); document.documentElement.style.overflow = 'hidden'; sync(); });
+      } else { target.classList.add('xs-fs-on'); document.documentElement.style.overflow = 'hidden'; sync(); }
+    };
+    document.addEventListener('fullscreenchange', sync);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && target.classList.contains('xs-fs-on')) { target.classList.remove('xs-fs-on'); document.documentElement.style.overflow = ''; sync(); } });
+    host.appendChild(b);
+    return b;
+  }
+  function addExisting() {
+    document.querySelectorAll('canvas[data-r=cv]').forEach(function (c) {
+      var box = c.closest('[id^=xm]'), stage = c.closest('.stage');
+      if (!box || !stage || box.querySelector('.xs-fsb')) return;
+      addFS(box, stage, 'xs-fs-abs', function () { window.dispatchEvent(new Event('resize')); });
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addExisting); else addExisting();
+
   var root = document.getElementById('xs-hires');
   if (!root) return;
   var BASE = (document.currentScript && document.currentScript.src || '').replace(/xs-hires\.js.*$/, '') ||
@@ -36,6 +80,8 @@
     '#xs-hires .xh-stage{position:relative}' +
     '#xs-hires .xh-map,#xs-hires .xh-globe{height:min(70vh,620px);border-radius:10px;background:#04060f;border:1px solid var(--xl);overflow:hidden}' +
     '#xs-hires .xh-globe{display:none;touch-action:none;cursor:grab}' +
+    '#xs-hires:fullscreen .xh-map,#xs-hires:fullscreen .xh-globe,#xs-hires.xs-fs-on .xh-map,#xs-hires.xs-fs-on .xh-globe{height:calc(100vh - 86px)}' +
+    '#xs-hires:fullscreen .xh-ph,#xs-hires:fullscreen .xh-pl,#xs-hires:fullscreen .xh-note,#xs-hires.xs-fs-on .xh-ph,#xs-hires.xs-fs-on .xh-pl,#xs-hires.xs-fs-on .xh-note{display:none}' +
     '#xs-hires .leaflet-container{background:#04060f;font:inherit}' +
     '#xs-hires .leaflet-control-attribution{background:rgba(4,6,15,.7)!important;color:var(--xm)!important;font-size:11px}' +
     '#xs-hires .leaflet-bar a{background:#111830!important;color:var(--xi)!important;border-color:var(--xl)!important}' +
@@ -249,6 +295,7 @@
       map.invalidateSize(); setView(view);
     }
     qa('[data-m]').forEach(function (b) { b.onclick = function () { setMode(b.dataset.m); }; });
+    addFS(root, q('.xh-bar'), '', function () { map.invalidateSize(); clip(); });
     q('[data-g]').onclick = function () {
       showGeo = !showGeo; this.setAttribute('aria-pressed', showGeo);
       if (showGeo) geo.addTo(map); else map.removeLayer(geo);
