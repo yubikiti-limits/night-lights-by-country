@@ -7,14 +7,14 @@
     'https://cdn.jsdelivr.net/gh/yubikiti-limits/night-lights-by-country@main/hires/';
   var EN = (document.documentElement.lang || '').toLowerCase().indexOf('en') === 0;
   var T = EN ? {
-    y25: '2025', y12: '2012', cmp: 'Compare', diff: 'Change', flat: 'Map', globe: 'Globe',
+    y25: '2025', y12: '2012', cmp: 'Compare', diff: 'Change', flat: 'Map', globe: 'Globe', geo: 'Borders',
     legY: 'dark → bright (log scale)', up: 'brighter', same: 'about the same', down: 'dimmer',
     places: 'Jump to a region — number = total light in view, 2025 vs 2012', times: '×',
     load: 'Loading the satellite map…',
     names: ['India', 'East Africa', 'Vietnam', 'Bangladesh', 'Eastern China', 'Middle East (Gulf–Iran)', 'Pakistan', 'United States', 'Japan', 'Nile & Egypt', 'Nigeria', 'Western Europe'],
     note: 'NASA Black Marble VNP46A4 (snow-free annual composite), averaged to ~2 km. Gold = brighter, blue = dimmer. Western Europe looks dimmer partly because the satellite barely sees the blue light of white LED street lamps.'
   } : {
-    y25: '2025', y12: '2012', cmp: '比べる', diff: '増減', flat: '地図', globe: '地球儀',
+    y25: '2025', y12: '2012', cmp: '比べる', diff: '増減', flat: '地図', globe: '地球儀', geo: '国境・陸地',
     legY: '暗い → 明るい（対数目盛り）', up: '明るくなった', same: 'ほぼ同じ', down: '暗くなった',
     places: '地域へ移動（数字は表示範囲の光の量、2012年に対する2025年の倍率）', times: '倍',
     load: '衛星の地図を読み込んでいます…',
@@ -63,6 +63,7 @@
     '<button data-v="2025" aria-pressed="true">' + T.y25 + '</button><button data-v="2012" aria-pressed="false">' + T.y12 + '</button>' +
     '<button data-v="cmp" aria-pressed="false">' + T.cmp + '</button><button data-v="diff" aria-pressed="false">' + T.diff + '</button></div>' +
     '<div class="xh-seg" role="group"><button data-m="flat" aria-pressed="true">' + T.flat + '</button><button data-m="globe" aria-pressed="false">' + T.globe + '</button></div>' +
+    '<div class="xh-seg"><button data-g aria-pressed="true">' + T.geo + '</button></div>' +
     '<div class="xh-leg"></div></div>' +
     '<div class="xh-stage"><div class="xh-map"></div><div class="xh-globe"></div><div class="xh-load">' + T.load + '</div>' +
     '<div class="xh-sw"><span>⇔</span></div><div class="xh-tag xh-tl">2012</div><div class="xh-tag xh-tr">2025</div></div>' +
@@ -83,15 +84,24 @@
       window.L ? 0 : load('https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'),
       fetch(BASE + 'b/2025/index.json').then(function (r) { return r.json(); }),
       fetch(BASE + 'b/2012/index.json').then(function (r) { return r.json(); }),
-      fetch(BASE + 'b/diff/index.json').then(function (r) { return r.json(); })
-    ]).then(function (a) { init({'2025': new Set(a[2]), '2012': new Set(a[3]), 'diff': new Set(a[4])}); });
+      fetch(BASE + 'b/diff/index.json').then(function (r) { return r.json(); }),
+      fetch(BASE + 'borders.json').then(function (r) { return r.json(); }).catch(function () { return []; })
+    ]).then(function (a) { init({'2025': new Set(a[2]), '2012': new Set(a[3]), 'diff': new Set(a[4])}, decode(a[5])); });
   }
   if ('IntersectionObserver' in window) {
     var io = new IntersectionObserver(function (e) { if (e[0].isIntersecting) { io.disconnect(); start(); } }, {rootMargin: '400px'});
     io.observe(root);
   } else start();
 
-  function init(IDX) {
+  // rings of [lon, lat] (delta-encoded, 0.01 degree)
+  function decode(R) {
+    return R.map(function (d) {
+      var out = [], x = 0, y = 0;
+      for (var i = 0; i < d.length; i += 2) { x += d[i]; y += d[i + 1]; out.push([x / 100, y / 100]); }
+      return out;
+    });
+  }
+  function init(IDX, RINGS) {
     q('.xh-load').style.display = 'none';
     var MW = 1350, MH = 675;
     var ll = function (lat, lon) { return [-(90 - lat) / 180 * MH, (lon + 180) / 360 * MW]; };
@@ -118,8 +128,12 @@
     map.on('focus click', function () { map.scrollWheelZoom.enable(); });
     map.createPane('xhleft'); map.getPane('xhleft').style.zIndex = 250;
     var lay = {'2025': mk('2025', 'tilePane'), '2012': mk('2012', 'xhleft'), 'diff': mk('diff', 'tilePane')};
+    map.createPane('xhgeo'); var gp = map.getPane('xhgeo'); gp.style.zIndex = 420; gp.style.pointerEvents = 'none'; gp.style.mixBlendMode = 'screen';
+    var geo = L.polygon(RINGS.map(function (r) { return [r.map(function (p) { return ll(p[1], p[0]); })]; }),
+      {pane: 'xhgeo', renderer: L.canvas({pane: 'xhgeo'}), interactive: false, color: '#9fb4dc', weight: .8, opacity: .5, fillColor: '#4a5f96', fillOpacity: .17});
+    var showGeo = true; geo.addTo(map);
     var w = el.clientWidth;
-    map.setView(ll(w < 700 ? 22 : 18, w < 700 ? 40 : 10), Math.max(-2, Math.log2(w / (MW * (w < 700 ? .55 : .92)))));
+    map.setView(ll(w < 700 ? 30 : 20, w < 700 ? 40 : 10), Math.max(-2, Math.log2(w / (MW * (w < 700 ? .55 : .92)))));
     var view = '2025', mode = 'flat', sx = .5;
     function clip() {
       var p = map.getPane('xhleft');
@@ -203,9 +217,23 @@
     }
     function globeTex() {
       if (!G.r) return;
-      var n = view === 'diff' ? 'diff' : view === '2012' ? '2012' : '2025';
-      if (!G.tex[n]) { var ld = new THREE.TextureLoader(); ld.setCrossOrigin('anonymous'); G.tex[n] = ld.load(BASE + 'globe_' + n + '.jpg'); }
-      G.mat.map = G.tex[n]; G.mat.needsUpdate = true;
+      var n = view === 'diff' ? 'diff' : view === '2012' ? '2012' : '2025', key = n + (showGeo ? 'g' : '');
+      if (G.tex[key]) { G.mat.map = G.tex[key]; G.mat.needsUpdate = true; return; }
+      var im = new Image(); im.crossOrigin = 'anonymous';
+      im.onload = function () {
+        var W = im.width, H = im.height, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+        var g = cv.getContext('2d'); g.drawImage(im, 0, 0);
+        if (showGeo) {
+          g.globalCompositeOperation = 'screen'; g.fillStyle = 'rgba(74,95,150,.20)'; g.strokeStyle = 'rgba(159,180,220,.55)'; g.lineWidth = Math.max(1, W / 2800);
+          g.beginPath();
+          RINGS.forEach(function (r) { r.forEach(function (p, i) { var x = (p[0] + 180) / 360 * W, y = (90 - p[1]) / 180 * H; if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.closePath(); });
+          g.fill('evenodd'); g.stroke();
+        }
+        var t = new THREE.CanvasTexture(cv); t.anisotropy = 8; G.tex[key] = t;
+        var cur = (view === 'diff' ? 'diff' : view === '2012' ? '2012' : '2025') + (showGeo ? 'g' : '');
+        if (cur === key) { G.mat.map = t; G.mat.needsUpdate = true; }
+      };
+      im.src = BASE + 'globe_' + n + '.jpg';
     }
     function setMode(m) {
       mode = m;
@@ -221,6 +249,11 @@
       map.invalidateSize(); setView(view);
     }
     qa('[data-m]').forEach(function (b) { b.onclick = function () { setMode(b.dataset.m); }; });
+    q('[data-g]').onclick = function () {
+      showGeo = !showGeo; this.setAttribute('aria-pressed', showGeo);
+      if (showGeo) geo.addTo(map); else map.removeLayer(geo);
+      globeTex();
+    };
     setView('2025');
   }
 })();
