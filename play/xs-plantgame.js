@@ -6,7 +6,7 @@
   if (!root) return;
   var BASE = (document.currentScript && document.currentScript.src || '').replace(/xs-plantgame\.js.*$/, '');
   var EN = (document.documentElement.lang || '').toLowerCase().indexOf('en') === 0;
-  var startMode = root.getAttribute('data-mode') === 'auto' ? 'auto' : 'semi';
+  var startMode = root.getAttribute('data-mode');   // 'semi' or 'auto' on the map pages; empty on the games page
   var T = EN ? {
     title: 'Plant Finder', sub: 'Whose factory is this? 4 quick rounds.',
     semi: 'Chip fabs', auto: 'Car plants', easy: 'Easy (city & country shown)', hard: 'Hard (map only)',
@@ -71,7 +71,7 @@
     '<div class="pg-body"></div><p class="pg-src">' + T.src + '</p>';
   var body = root.querySelector('.pg-body');
 
-  var D = null, LAND = null, mode = store('xs-pg-mode') || startMode, lv = store('xs-pg-lv') || 'easy';
+  var D = null, LAND = null, mode = startMode || store('xs-pg-mode') || 'semi', lv = store('xs-pg-lv') || 'easy';
   var G = null, N = 4;
   function seg(g, v) { root.querySelectorAll('[data-g=' + g + '] button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === v); }); }
   root.querySelectorAll('[data-g] button').forEach(function (b) {
