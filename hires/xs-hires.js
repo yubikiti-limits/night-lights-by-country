@@ -93,6 +93,8 @@
     '#xs-hires .xh-sw{position:absolute;top:0;bottom:0;width:44px;margin-left:-22px;z-index:800;cursor:ew-resize;display:none;touch-action:none}' +
     '#xs-hires .xh-sw:before{content:"";position:absolute;left:21px;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 8px #000}' +
     '#xs-hires .xh-sw span{position:absolute;top:50%;left:6px;width:32px;height:32px;margin-top:-16px;border-radius:50%;background:#fff;color:#000;font-size:14px;display:grid;place-items:center}' +
+    '#xs-hires .xh-gz{position:absolute;left:10px;top:10px;z-index:5;display:none;flex-direction:column;gap:4px}' +
+    '#xs-hires .xh-gz button{width:38px;height:38px;border-radius:8px;background:#111830;color:#e9ecf4;border:1px solid #2c3656;font-size:20px;line-height:1;cursor:pointer}' +
     '#xs-hires .xh-tag{position:absolute;top:10px;z-index:801;background:rgba(4,6,15,.75);border-radius:6px;padding:1px 9px;font-weight:700;display:none}' +
     '#xs-hires .xh-tl{left:52px}#xs-hires .xh-tr{right:12px;color:var(--xg)}' +
     '#xs-hires .xh-load{position:absolute;inset:0;display:grid;place-items:center;color:var(--xm);pointer-events:none}' +
@@ -121,7 +123,7 @@
     '<div class="xh-seg xh-mus"><select class="xh-trk" aria-label="' + T.mus + '">' + T.tr.map(function (t, i) { return '<option value="' + (i + 1) + '">♪ ' + t + '</option>'; }).join('') + '</select>' +
     '<button data-play aria-pressed="false">' + T.play + '</button><button data-mute aria-pressed="false" aria-label="' + T.mute + '" title="' + T.mute + '">🔊</button>' +
     '<label class="xh-vol"><span>' + T.vol + '</span><input type="range" min="0" max="100" value="50" aria-label="' + T.vol + '"></label></div></div>' +
-    '<div class="xh-stage"><div class="xh-map"></div><div class="xh-globe"></div><div class="xh-load">' + T.load + '</div>' +
+    '<div class="xh-stage"><div class="xh-map"></div><div class="xh-globe"></div><div class="xh-gz"><button data-gz="1" aria-label="+">+</button><button data-gz="-1" aria-label="-">−</button></div><div class="xh-load">' + T.load + '</div>' +
     '<div class="xh-sw"><span>⇔</span></div><div class="xh-tag xh-tl">2012</div><div class="xh-tag xh-tr">2025</div></div>' +
     '<p class="xh-ph">' + T.places + '</p><div class="xh-pl"></div><p class="xh-note">' + T.note + '</p>';
   var q = function (s) { return root.querySelector(s); }, qa = function (s) { return root.querySelectorAll(s); };
@@ -227,7 +229,7 @@
     q('.xh-pl').onclick = function (e) {
       var b = e.target.closest('button'); if (!b) return;
       var p = P[b.dataset.i];
-      if (mode === 'globe') { G.tLat = p[0]; G.tLon = p[1]; setSpin(false); G.tZoom = 1.9; }
+      if (mode === 'globe') { G.tLat = p[0]; G.tLon = p[1]; setSpin(false); G.tZoom = p[2] >= 3 ? 7 : p[2] >= 2 ? 4 : 2.5; }
       else map.flyTo(ll(p[0], p[1]), p[2], {duration: 1.2});
       q('.xh-stage').scrollIntoView({behavior: 'smooth', block: 'center'});
     };
@@ -253,19 +255,111 @@
       G.r = r; G.mat = mat;
       function size() { var w = gel.clientWidth, h = gel.clientHeight; if (!w) return; r.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); }
       new ResizeObserver(size).observe(gel); size();
-      var drag = null;
-      gel.addEventListener('pointerdown', function (e) { drag = [e.clientX, e.clientY, G.lat, G.lon]; G.drag = true; G.tLat = null; gel.setPointerCapture(e.pointerId); });
-      gel.addEventListener('pointermove', function (e) { if (!drag) return; var k = 120 / gel.clientHeight / G.zoom; G.lon = drag[3] - (e.clientX - drag[0]) * k; G.lat = Math.max(-75, Math.min(75, drag[2] + (e.clientY - drag[1]) * k)); });
-      gel.addEventListener('pointerup', function () { drag = null; G.drag = false; });
-      gel.addEventListener('wheel', function (e) { e.preventDefault(); G.tZoom = Math.max(.8, Math.min(3, G.tZoom * (e.deltaY > 0 ? .9 : 1.1))); }, {passive: false});
+      var drag = null, PT = {}, pinch = null;
+      function dist() { return 1 + 2.9 * (cam.aspect < 1 ? .85 / cam.aspect : 1) / G.zoom; }
+      function zoomTo(z) { G.tZoom = Math.max(.8, Math.min(24, z)); }
+      G.zoomTo = zoomTo;
+      gel.addEventListener('pointerdown', function (e) {
+        PT[e.pointerId] = [e.clientX, e.clientY]; gel.setPointerCapture(e.pointerId);
+        var ids = Object.keys(PT);
+        if (ids.length === 2) { var a = PT[ids[0]], b = PT[ids[1]]; pinch = [Math.hypot(a[0] - b[0], a[1] - b[1]), G.tZoom]; drag = null; return; }
+        drag = [e.clientX, e.clientY, G.lat, G.lon]; G.drag = true; G.tLat = null;
+      });
+      gel.addEventListener('pointermove', function (e) {
+        if (!PT[e.pointerId]) return; PT[e.pointerId] = [e.clientX, e.clientY];
+        var ids = Object.keys(PT);
+        if (pinch && ids.length === 2) { var a = PT[ids[0]], b = PT[ids[1]]; zoomTo(pinch[1] * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch[0]); return; }
+        if (!drag) return;
+        var k = (dist() - 1) * 0.6 * 57.3 / gel.clientHeight;   // degrees per pixel, follows the zoom
+        G.lon = drag[3] - (e.clientX - drag[0]) * k; G.lat = Math.max(-80, Math.min(80, drag[2] + (e.clientY - drag[1]) * k));
+      });
+      function up(e) { delete PT[e.pointerId]; if (Object.keys(PT).length < 2) pinch = null; if (!Object.keys(PT).length) { drag = null; G.drag = false; } }
+      gel.addEventListener('pointerup', up); gel.addEventListener('pointercancel', up);
+      gel.addEventListener('wheel', function (e) { e.preventDefault(); zoomTo(G.tZoom * (e.deltaY > 0 ? .87 : 1.15)); }, {passive: false});
+      qa('[data-gz]').forEach(function (b) { b.onclick = function () { zoomTo(G.tZoom * (b.dataset.gz > 0 ? 1.6 : 1 / 1.6)); }; });
+
+      // ---- high-resolution patch: when zoomed in, the visible area is redrawn from the map blocks ----
+      var PATCH = {mesh: null, key: '', busy: false, t: 0};
+      var GAIN = {'2025': [1.7, -6], '2012': [1.7, -6], 'diff': [1.6, -5]};
+      function patchWanted() {
+        var d = dist(); if (G.zoom < 1.9) return null;
+        var spanLat = Math.min(150, 2.6 * 57.3 * (d - 1) * 0.315);
+        var asp = Math.max(1, cam.aspect || 1);
+        var spanLon = Math.min(360, spanLat * asp / Math.max(.25, Math.cos(G.lat * Math.PI / 180)));
+        var n = view === 'diff' ? 'diff' : view === '2012' ? '2012' : '2025';
+        var z = spanLat < 40 && n !== 'diff' ? 4 : 3;
+        var step = spanLat / 4;   // snap the centre so small moves reuse the patch
+        var lat0 = Math.round(G.lat / step) * step, lon0 = Math.round(G.lon / step) * step;
+        var top = Math.min(90, lat0 + spanLat / 2), bot = Math.max(-90, lat0 - spanLat / 2);
+        return {n: n, z: z, top: top, bot: bot, west: lon0 - spanLon / 2, span: spanLon, geo: showGeo, key: [n, z, top.toFixed(2), bot.toFixed(2), (lon0 - spanLon / 2).toFixed(2), spanLon.toFixed(2), showGeo].join('|')};
+      }
+      function buildPatch(P) {
+        PATCH.busy = true;
+        var W = 21600 >> (4 - P.z), H = W / 2, B = 2048;
+        var x0 = (P.west + 180) / 360 * W, y0 = (90 - P.top) / 180 * H, w = P.span / 360 * W, h = (P.top - P.bot) / 180 * H;
+        var sc2 = Math.min(1, 4096 / w, 4096 / h), cw = Math.max(2, Math.round(w * sc2)), ch = Math.max(2, Math.round(h * sc2));
+        var cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; var g = cv.getContext('2d');
+        g.fillStyle = '#05081a'; g.fillRect(0, 0, cw, ch);
+        var jobs = [], nbx = Math.ceil(W / B);
+        for (var by = Math.floor(y0 / B); by <= Math.floor((y0 + h - 1) / B); by++) {
+          for (var bxx = Math.floor(x0 / B); bxx <= Math.floor((x0 + w - 1) / B); bxx++) {
+            (function (bxx, by) {
+              var bx = ((bxx % nbx) + nbx) % nbx, k = P.z + '_' + bx + '_' + by;
+              if (!IDX[P.n].has(k)) return;
+              jobs.push(block(P.n, k).then(function (im) {
+                if (!im) return;
+                var sx = Math.max(0, x0 - bxx * B), sy = Math.max(0, y0 - by * B);
+                var ex = Math.min(im.width, x0 + w - bxx * B), ey = Math.min(im.height, y0 + h - by * B);
+                if (ex <= sx || ey <= sy) return;
+                g.drawImage(im, sx, sy, ex - sx, ey - sy, (bxx * B + sx - x0) * sc2, (by * B + sy - y0) * sc2, (ex - sx) * sc2, (ey - sy) * sc2);
+              }));
+            })(bxx, by);
+          }
+        }
+        Promise.all(jobs).then(function () {
+          var gn = GAIN[P.n], f0 = P.z === 4 ? .72 : .85; gn = [1 + (gn[0] - 1) * f0, gn[1] * f0]; var d = g.getImageData(0, 0, cw, ch), a = d.data, L = new Uint8ClampedArray(256);
+          for (var i = 0; i < 256; i++) L[i] = i * gn[0] + gn[1];
+          for (var j = 0; j < a.length; j += 4) { a[j] = L[a[j]]; a[j + 1] = L[a[j + 1]]; a[j + 2] = L[a[j + 2]]; }
+          g.putImageData(d, 0, 0);
+          if (P.geo) {
+            g.globalCompositeOperation = 'screen'; g.fillStyle = 'rgba(74,95,150,.20)'; g.strokeStyle = 'rgba(159,180,220,.6)'; g.lineWidth = 1.2;
+            var fx = cw / P.span, fy = ch / (P.top - P.bot);
+            g.beginPath();
+            [-360, 0, 360].forEach(function (off) {
+              RINGS.forEach(function (r) {
+                r.forEach(function (p, i) { var x = (p[0] + off - P.west) * fx, y = (P.top - p[1]) * fy; if (i) g.lineTo(x, y); else g.moveTo(x, y); });
+                g.closePath();
+              });
+            });
+            g.fill('evenodd'); g.stroke();
+          }
+          var tex = new THREE.CanvasTexture(cv); tex.anisotropy = 8;
+          var geo2 = new THREE.SphereGeometry(1.0006, 96, 64, (P.west + 180) * Math.PI / 180, P.span * Math.PI / 180, (90 - P.top) * Math.PI / 180, (P.top - P.bot) * Math.PI / 180);
+          var m2 = new THREE.Mesh(geo2, new THREE.MeshBasicMaterial({map: tex}));
+          if (PATCH.mesh) { earth.remove(PATCH.mesh); PATCH.mesh.geometry.dispose(); PATCH.mesh.material.map.dispose(); PATCH.mesh.material.dispose(); }
+          PATCH.mesh = m2; PATCH.key = P.key; earth.add(m2);
+          PATCH.busy = false;
+        });
+      }
+      function patchTick(now) {
+        var P = patchWanted();
+        if (!P) { if (PATCH.mesh) PATCH.mesh.visible = false; return; }
+        if (PATCH.mesh) PATCH.mesh.visible = true;
+        if (P.key === PATCH.key || PATCH.busy) return;
+        if (Math.abs(G.tZoom - G.zoom) > .05 * G.zoom || G.drag) { PATCH.t = now; return; }   // wait until the view settles
+        if (now - PATCH.t < 250) return;
+        buildPatch(P);
+      }
+      G.patchReset = function () { PATCH.key = ''; };
       globeTex();
       (function loop() {
         if (mode === 'globe') {
           if (G.tLat !== null) { G.lat += (G.tLat - G.lat) * .06; G.lon += ((((G.tLon - G.lon) % 360) + 540) % 360 - 180) * .06; }
-          else if (G.spin && !G.drag) G.lon -= G.spd;
+          else if (G.spin && !G.drag) G.lon -= G.spd / Math.max(1, G.zoom * .7);
           G.zoom += (G.tZoom - G.zoom) * .08;
           earth.rotation.set(G.lat * Math.PI / 180, -(G.lon + 90) * Math.PI / 180, 0, 'XYZ');
-          cam.position.set(0, 0, 3.9 * (cam.aspect < 1 ? .85 / cam.aspect : 1) / G.zoom); cam.lookAt(0, 0, 0);
+          cam.position.set(0, 0, dist()); cam.near = Math.max(.002, (dist() - 1) * .3); cam.updateProjectionMatrix(); cam.lookAt(0, 0, 0);
+          patchTick(performance.now());
           r.render(sc, cam);
         }
         requestAnimationFrame(loop);
@@ -273,6 +367,7 @@
     }
     function globeTex() {
       if (!G.r) return;
+      if (G.patchReset) G.patchReset();
       var n = view === 'diff' ? 'diff' : view === '2012' ? '2012' : '2025', key = n + (showGeo ? 'g' : '');
       if (G.tex[key]) { G.mat.map = G.tex[key]; G.mat.needsUpdate = true; return; }
       var im = new Image(); im.crossOrigin = 'anonymous';
@@ -297,6 +392,7 @@
       el.style.display = m === 'flat' ? 'block' : 'none'; q('.xh-globe').style.display = m === 'globe' ? 'block' : 'none';
       q('[data-v=cmp]').disabled = m === 'globe';
       q('.xh-rotg').style.display = m === 'globe' ? 'flex' : 'none';
+      q('.xh-gz').style.display = m === 'globe' ? 'flex' : 'none';
       if (m === 'globe') {
         if (view === 'cmp') view = '2025';
         var go = function () { globeInit(); setView(view); };
